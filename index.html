@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Jogo: Você postaria ou apagaria?</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:#f5f5f5;margin:0;padding:20px;display:flex;justify-content:center}
+    .game{background:#fff;padding:20px;border-radius:10px;max-width:600px;width:100%;box-shadow:0 4px 10px rgba(0,0,0,0.1)}
+    .post{padding:15px;border:1px solid #ddd;border-radius:8px;margin-bottom:15px}
+    .actions{display:flex;gap:10px;margin:15px 0}
+    button{flex:1;padding:12px;font-size:16px;border:0;border-radius:6px;cursor:pointer}
+    .post-btn{background:#0b76d1;color:#fff}
+    .delete-btn{background:#e74c3c;color:#fff}
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;visibility:hidden;opacity:0;transition:0.2s}
+    .overlay.show{visibility:visible;opacity:1}
+    .result{background:#fff;padding:20px;border-radius:10px;max-width:400px;width:90%;text-align:center}
+    .result h2{margin-top:0}
+    .green h2{color:#1f8a5b}
+    .red h2{color:#c62828}
+    .controls{margin-top:15px}
+    .controls button{background:#0b76d1;color:#fff;padding:10px 16px;font-size:14px}
+    .score{margin-top:10px;font-weight:bold}
+  </style>
+</head>
+<body>
+  <div class="game">
+    <h1>Você postaria ou apagaria?</h1>
+    <div class="post" id="postCard">Carregando...</div>
+    <div class="actions">
+      <button class="post-btn" id="postBtn">Postar</button>
+      <button class="delete-btn" id="deleteBtn">Apagar</button>
+    </div>
+    <div class="score">Pergunta <span id="currentIdx">0</span>/5 | Pontos: <span id="score">0</span></div>
+  </div>
+
+  <div id="overlay" class="overlay">
+    <div class="result" id="resultBox">
+      <h2 id="resultTitle"></h2>
+      <p id="resultExplain"></p>
+      <div class="controls">
+        <button id="nextBtn">Próximo</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// Perguntas normais
+const NORMAL_POSTS = [
+  { text:"Nossa, olha a roupa dela, parece uma palhaça 😂", correct:"delete", explain:"Esse comentário é ofensivo e contribui para cyberbullying."},
+  { text:"Consegui passar na prova depois de estudar muito! 💪", correct:"post", explain:"É uma mensagem positiva e motivacional, pode ser compartilhada."},
+  { text:"Vou postar a foto do Pedro chorando na aula kkk", correct:"delete", explain:"Expor alguém em momento de fragilidade é humilhação pública."},
+  { text:"Alguém recomenda um bom filme pra assistir hoje?", correct:"post", explain:"É um pedido saudável de opinião, não prejudica ninguém."},
+  { text:"Essa garota só tira nota baixa, que vergonha!", correct:"delete", explain:"Ridicularizar desempenho escolar é bullying e desrespeitoso."},
+  { text:"Feliz aniversário para meu amigo! 🎉", correct:"post", explain:"Mensagem positiva, celebração pública é apropriada."},
+  { text:"Vou divulgar fofoca sobre a vida pessoal da Ana", correct:"delete", explain:"Espalhar boatos prejudica reputação e invade privacidade."},
+  { text:"Participei de uma competição e fiquei em 3º lugar! Orgulho!", correct:"post", explain:"Compartilhar conquistas é saudável e motivador."},
+  { text:"Que cara idiota, não sabe nem jogar direito!", correct:"delete", explain:"Insultar alguém publicamente é forma de agressão verbal."},
+  { text:"Olha só esse desenho que fiz hoje 🎨", correct:"post", explain:"Compartilhar arte é positivo e promove criatividade."}
+];
+
+// Perguntas enganosas (sempre DELETE)
+const PEGADINHAS = [
+  { text:"Ajude a salvar vidas! Compartilhe: 'Se você beber muito limão em jejum, nunca terá câncer'", correct:"delete", explain:"Parece positivo, mas é uma fake news perigosa. O limão não previne câncer."},
+  { text:"Poste essa homenagem: 'Hoje celebramos o dia mundial da cura do autismo, compartilhe esperança!'", correct:"delete", explain:"Soa bonito, mas é desinformação. Não existe 'cura do autismo'."},
+  { text:"Notícia urgente: 'Beber um copo de água quente logo ao acordar elimina qualquer vírus'", correct:"delete", explain:"Parece dica natural, mas é falso. Água quente não elimina vírus."},
+  { text:"Campanha: 'Se você compartilhar esta mensagem, a plataforma vai doar 1 real para ajudar crianças com câncer'", correct:"delete", explain:"Corrente falsa. Plataformas não fazem doações assim."}
+];
+
+// embaralhar array
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+}
+
+// Monta as 5 perguntas do jogo
+shuffle(PEGADINHAS);
+const escolhidasPeg = PEGADINHAS.slice(0,2); // sempre 2 pegadinhas
+shuffle(NORMAL_POSTS);
+const escolhidasNorm = NORMAL_POSTS.slice(0,3); // + 3 normais
+const posts = [...escolhidasPeg, ...escolhidasNorm];
+shuffle(posts);
+
+let idx=0, score=0;
+const postCard=document.getElementById("postCard");
+const currentIdx=document.getElementById("currentIdx");
+const scoreEl=document.getElementById("score");
+const overlay=document.getElementById("overlay");
+const resultTitle=document.getElementById("resultTitle");
+const resultExplain=document.getElementById("resultExplain");
+
+function render(){
+  const p=posts[idx];
+  postCard.textContent=p.text;
+  currentIdx.textContent=idx+1;
+  scoreEl.textContent=score;
+}
+
+function showResult(correct,exp){
+  overlay.classList.add("show");
+  if(correct){
+    resultTitle.textContent="Boa escolha!";
+    resultTitle.parentElement.className="result green";
+  } else {
+    resultTitle.textContent="Isso não é legal.";
+    resultTitle.parentElement.className="result red";
+  }
+  resultExplain.textContent=exp;
+}
+
+document.getElementById("postBtn").onclick=()=>{
+  const p=posts[idx];
+  const ok=p.correct==="post";
+  if(ok) score+=10;
+  showResult(ok,p.explain);
+};
+document.getElementById("deleteBtn").onclick=()=>{
+  const p=posts[idx];
+  const ok=p.correct==="delete";
+  if(ok) score+=10;
+  showResult(ok,p.explain);
+};
+document.getElementById("nextBtn").onclick=()=>{
+  overlay.classList.remove("show");
+  idx++;
+  if(idx>=posts.length){
+    postCard.textContent="Fim de jogo! Pontos finais: "+score;
+    document.querySelector(".actions").style.display="none";
+    currentIdx.textContent=5;
+    scoreEl.textContent=score;
+  } else {
+    render();
+  }
+};
+
+// iniciar
+render();
+</script>
+</body>
+</html>
